@@ -1,0 +1,45 @@
+experiment_name: abstract_mixer_temperature_sweep
+experiment_type: sweep
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  pooler: topk
+  pooler_mode: direct
+  topk_mode: ratio
+  topk_ratio: 0.015
+  topk_min_k: 1
+  topk_max_k: 200
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  use_abstract_mixer: true
+  n_abstract_features: 4
+  abstract_mixer_mode: concat
+  abstract_mixer_norm: softmax
+  abstract_mixer_temperature: 1.0
+  abstract_mixer_use_gates: true
+  abstract_mixer_gate_l1: 0.0001
+  abstract_mixer_entropy_reg: 0.001
+  abstract_mixer_diversity_reg: 0.001
+  abstract_mixer_diversity_tau: 0.6
+
+seeds: [1, 2, 3, 4, 5]
+
+sweep:
+  variable: abstract_mixer_temperature
+  values: [0.5, 0.75, 1.0, 1.5, 2.0]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

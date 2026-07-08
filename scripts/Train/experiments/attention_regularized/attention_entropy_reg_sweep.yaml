@@ -1,0 +1,54 @@
+# Attention entropy regularization weight sweep
+#
+# Hypothesis: Stronger entropy regularization (minimize mode) produces
+# more concentrated attention maps, which may improve patch-level metrics
+# when the binding signal is localized.
+#
+# Sweeps lambda_attention_entropy from 0 (no reg) to 0.1.
+# Fixed: attention pooler, feature_expert model, minimize mode.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/attention_entropy_reg_sweep.yaml
+
+experiment_name: attention_entropy_reg_sweep
+experiment_type: sweep
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  pooler: attention
+  pooler_mode: attention
+  attention_hidden_dim: 64
+  attention_num_heads: 1
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  use_attention_entropy_loss: true
+  attention_entropy_mode: minimize
+
+seeds: [1, 2, 3, 4, 5]
+
+sweep:
+  variable: lambda_attention_entropy
+  values: [0.0, 0.00001, 0.0001, 0.001, 0.003, 0.01, 0.03, 0.1]
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

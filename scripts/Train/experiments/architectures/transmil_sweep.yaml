@@ -1,0 +1,57 @@
+# TransMIL-lite sweep: layers, heads, pooling
+#
+# Hypothesis: More layers/heads increase capacity but risk overfitting
+# on small MIL datasets. CLS vs mean pooling tests whether a dedicated
+# summary token helps.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/architectures/transmil_sweep.yaml
+
+experiment_name: transmil_sweep
+experiment_type: grid
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: transmil
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  n_cnn_mlp_layers: 3
+  n_conv_layers: 2
+  n_conv_filters: 64
+  conv_kernel_size: 3
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  transmil_hidden_dim: 128
+  transmil_num_layers: 1
+  transmil_num_heads: 2
+  transmil_dropout: 0.0
+  transmil_activation: relu
+  transmil_use_cls_token: true
+  transmil_pooling: cls
+
+seeds: [1, 2, 3, 4, 5]
+
+grid:
+  transmil_num_layers: [1, 2]
+  transmil_num_heads: [2, 4]
+  transmil_pooling: [cls, mean]
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

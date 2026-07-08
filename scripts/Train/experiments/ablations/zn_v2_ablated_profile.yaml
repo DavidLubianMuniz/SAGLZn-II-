@@ -1,0 +1,58 @@
+experiment_name: zn_v2_ablated_profile
+experiment_type: ablation
+
+# Evaluates the post-ablation feature profile (11 features) against baselines.
+# Feature set retained after first ablation round:
+#   shape_index, ddc, charge,
+#   zn_lewis_strict, zn_N_density, zn_O_density, zn_ched_density,
+#   aaidx_CHAM820101_polarizability, aaidx_CHAM830108_charge_transfer_donor,
+#   aaidx_ZIMJ680103_polarity, ched_constellation_score.
+#
+# Dropped vs base_plus_zn_v2_all: hbond, hphob, zn_S_density,
+#   zn_specificity_ratio, aaidx_CHAM830107_charge_transfer,
+#   ca_local_compactness, ched_ca_compactness.
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/mr1p0_psstride3_r6p0_s1000
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  normalization_stats_path: /home/davidi.lubian/modern_masif/data/data_preparation/mr1p0_psstride3_r6p0_s1000/normalization_stats.json
+  num_workers: 0
+  model: feature_expert
+  pooler: topk
+  pooler_mode: direct
+  topk_mode: ratio
+  topk_ratio: 0.015
+  topk_min_k: 1
+  topk_max_k: null
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 10000
+  patience: 125
+  features: zn_v2_ablated
+
+seeds: [1, 2, 3, 4, 5]
+
+ablations:
+  mode: custom
+  include_all: false
+  sets:
+    # Ablated profile — the target
+    - name: zn_v2_ablated
+      features: zn_v2_ablated
+
+    # Baselines for direct comparison in the same run
+    - name: masif_base
+      features: masif_base
+
+    - name: base_plus_zn_v2_all
+      features: base_plus_zn_v2_all
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

@@ -1,0 +1,50 @@
+experiment_name: pooler_comparison
+experiment_type: pooler_comparison
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+
+seeds: [1, 2, 3, 4, 5]
+
+pooler_comparison:
+  poolers:
+    - name: attention
+      pooler: attention
+      pooler_mode: attention
+    - name: max
+      pooler: max
+      pooler_mode: direct
+    - name: topk_10
+      pooler: topk
+      pooler_mode: direct
+      topk_mode: fixed
+      topk_k: 10
+    - name: topk_ratio_5pct
+      pooler: topk
+      pooler_mode: direct
+      topk_mode: ratio
+      topk_ratio: 0.05
+    - name: lse
+      pooler: lse
+      pooler_mode: direct
+    - name: gmean
+      pooler: gmean
+      pooler_mode: direct
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

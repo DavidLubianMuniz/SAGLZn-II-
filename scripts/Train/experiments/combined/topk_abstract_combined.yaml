@@ -1,0 +1,63 @@
+# Combined: top-k pooling with abstract features
+#
+# Tests interaction between top-k pooling and abstract feature mixing.
+# This is a baseline for the combined approach.
+#
+# Sweep: topk_ratio (controls how many patches contribute to bag score).
+# Fixed: feature_expert, abstract mixer (concat, K=4), softmax norm.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/topk_abstract_combined.yaml
+
+experiment_name: topk_abstract_combined
+experiment_type: sweep
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  pooler: topk
+  pooler_mode: direct
+  topk_mode: ratio
+  topk_ratio: 0.015
+  topk_min_k: 1
+  topk_max_k: 200
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  use_abstract_mixer: true
+  n_abstract_features: 4
+  abstract_mixer_mode: concat
+  abstract_mixer_norm: softmax
+  abstract_mixer_temperature: 1.0
+  abstract_mixer_use_gates: true
+  abstract_mixer_gate_l1: 0.0001
+  abstract_mixer_entropy_reg: 0.001
+  abstract_mixer_diversity_reg: 0.001
+  abstract_mixer_diversity_tau: 0.6
+
+seeds: [1, 2, 3, 4, 5]
+
+sweep:
+  variable: topk_ratio
+  values: [0.005, 0.01, 0.015, 0.02, 0.05, 0.10]
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

@@ -1,0 +1,35 @@
+experiment_name: dropout_sweep
+experiment_type: sweep
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  pooler: topk
+  pooler_mode: direct
+  topk_mode: ratio
+  topk_ratio: 0.015
+  topk_min_k: 1
+  topk_max_k: null
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+
+seeds: [1, 2, 3, 4, 5]
+
+sweep:
+  variable: dropout
+  values: [0, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

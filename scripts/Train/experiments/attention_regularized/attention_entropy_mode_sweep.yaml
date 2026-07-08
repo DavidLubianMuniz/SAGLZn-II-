@@ -1,0 +1,55 @@
+# Attention entropy mode sweep
+#
+# Hypothesis: The direction of attention entropy regularization matters.
+# - "minimize": Encourage concentrated attention → better for sparse signals
+# - "maximize": Encourage spread-out attention → baseline/control
+# - "target": Penalize deviation from a target entropy
+#
+# Fixed params: topk pooler (ratio 0.015), feature_expert model, 3 seeds.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/attention_entropy_mode_sweep.yaml
+
+experiment_name: attention_entropy_mode_sweep
+experiment_type: sweep
+
+base_config:
+  # --- UPDATE THESE PATHS ---
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  pooler: attention
+  pooler_mode: attention
+  attention_hidden_dim: 64
+  attention_num_heads: 1
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  use_attention_entropy_loss: true
+  lambda_attention_entropy: 0.001
+
+seeds: [1, 2, 3, 4, 5]
+
+sweep:
+  variable: attention_entropy_mode
+  values: [minimize, maximize, target]
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

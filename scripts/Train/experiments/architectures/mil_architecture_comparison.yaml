@@ -1,0 +1,60 @@
+# MIL Architecture Comparison
+#
+# Compares all major MIL aggregation strategies on the same data:
+#   - max pooling (simple baseline)
+#   - top-k pooling (ratio 0.05)
+#   - attention pooling (learned weights)
+#   - DSMIL-like (critical-instance attention)
+#   - TransMIL-lite (self-attention Transformer)
+#   - feature_expert + topk (gated experts)
+#
+# Hypothesis: DSMIL/TransMIL capture richer instance relationships
+# than independent poolings. The comparison tests whether the extra
+# complexity is justified.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/architectures/mil_architecture_comparison.yaml
+
+experiment_name: mil_architecture_comparison
+experiment_type: model_comparison
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  n_cnn_mlp_layers: 3
+  n_conv_layers: 2
+  n_conv_filters: 64
+  conv_kernel_size: 3
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+
+seeds: [1, 2, 3, 4, 5]
+
+# Use model_comparison to compare different architectures
+model_comparison:
+  models:
+    - mil_instance
+    - dsmil
+    - transmil
+    - feature_expert
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

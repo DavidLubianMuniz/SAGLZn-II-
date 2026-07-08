@@ -1,0 +1,82 @@
+experiment_name: zn_v2_feature_sets
+experiment_type: ablation
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/mr1p0_psstride3_r6p0_s1000
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  normalization_stats_path: /home/davidi.lubian/modern_masif/data/data_preparation/mr1p0_psstride3_r6p0_s1000/normalization_stats.json
+  num_workers: 0
+  model: feature_expert
+  pooler: topk
+  pooler_mode: direct
+  topk_mode: ratio
+  topk_ratio: 0.015
+  topk_min_k: 1
+  topk_max_k: null
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 10000
+  patience: 125
+  features: masif_base
+
+seeds: [1, 2, 3, 4, 5]
+
+ablations:
+  mode: custom
+  include_all: false
+  sets:
+    - name: masif_base
+      features: masif_base
+
+    - name: base_plus_zn_lewis_strict
+      features:
+        mode: all
+        group: masif_base
+        include: [zn_lewis_strict]
+
+    - name: base_plus_ched_constellation
+      features:
+        mode: all
+        group: masif_base
+        include: [ched_constellation_score]
+
+    - name: base_plus_ched_ca_compactness
+      features:
+        mode: all
+        group: masif_base
+        include: [ched_ca_compactness]
+
+    - name: base_plus_ched_constellation_and_compactness
+      features:
+        mode: all
+        group: masif_base
+        include: [ched_ca_compactness, ched_constellation_score]
+
+    - name: base_plus_strict_nos
+      features:
+        mode: all
+        group: masif_base
+        include: [zn_N_density, zn_O_density, zn_S_density]
+
+    - name: only_zn_lewis_strict
+      features:
+        mode: only
+        features: [zn_lewis_strict]
+
+    - name: only_ched_constellation
+      features:
+        mode: only
+        features: [ched_constellation_score]
+
+    - name: base_plus_all_available_v2
+      features: base_plus_zn_v2_all
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

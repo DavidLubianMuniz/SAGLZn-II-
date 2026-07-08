@@ -1,0 +1,52 @@
+# DSMIL sweep: similarity type and hidden dimension
+#
+# Hypothesis: Cosine similarity may work better than dot product for
+# critical-instance attention when embeddings have varying norms.
+# Hidden dim affects capacity of Q/K/V projections.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/architectures/dsmil_sweep.yaml
+
+experiment_name: dsmil_sweep
+experiment_type: grid
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: dsmil
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  n_cnn_mlp_layers: 3
+  n_conv_layers: 2
+  n_conv_filters: 64
+  conv_kernel_size: 3
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  dsmil_hidden_dim: 128
+  dsmil_similarity: dot
+  dsmil_dropout: 0.0
+
+seeds: [1, 2, 3, 4, 5]
+
+grid:
+  dsmil_similarity: [dot, cosine]
+  dsmil_hidden_dim: [64, 128, 256]
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

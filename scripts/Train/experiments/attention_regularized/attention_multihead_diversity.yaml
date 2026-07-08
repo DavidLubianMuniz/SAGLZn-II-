@@ -1,0 +1,55 @@
+# Multi-head attention with diversity regularization sweep
+#
+# Hypothesis: Multi-head attention with diversity regularization helps
+# capture complementary binding patterns. Without diversity, heads may
+# collapse to similar attention maps.
+#
+# Grid sweeps: num_heads (1, 2, 4) × diversity_reg (0, 1e-3, 1e-2).
+# Uses attention pooler with feature_expert model.
+#
+# Launch:
+#   python scripts/Train/experiment.py --config scripts/Train/experiments/attention_multihead_diversity.yaml
+
+experiment_name: attention_multihead_diversity
+experiment_type: grid
+
+base_config:
+  root_dir: /home/davidi.lubian/modern_masif/data/data_preparation/r12.0_s200_mr1.7
+  train_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/train.txt
+  validation_dataset: /home/davidi.lubian/modern_masif/data/datasets/Zn/val.txt
+  num_workers: 0
+  model: feature_expert
+  pooler: attention
+  pooler_mode: attention
+  attention_hidden_dim: 64
+  attention_num_heads: 2
+  rho: 4
+  theta: 4
+  emb_dim: 64
+  n_rotations: 4
+  lr: 0.001
+  weight_decay: 0.001
+  max_epochs: 100
+  patience: 125
+  features: masif_base
+  use_attention_diversity_loss: true
+  lambda_attention_diversity: 0.01
+  attention_diversity_tau: 0.6
+
+seeds: [1, 2, 3, 4, 5]
+
+grid:
+  attention_num_heads: [1, 2, 4]
+  lambda_attention_diversity: [0.0, 0.001, 0.01]
+
+evaluation:
+  evaluate_after_train: true
+  export_plys: false
+  vertex_pooling:
+    enabled: true
+    strategies: [weighted_mean_by_gaussian_distance]
+
+parallel:
+  enabled: true
+  gpus: [0, 1]
+  jobs_per_gpu: 1

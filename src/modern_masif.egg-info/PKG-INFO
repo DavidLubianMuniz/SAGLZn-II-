@@ -1,0 +1,20 @@
+Metadata-Version: 2.4
+Name: modern-masif
+Version: 1.10.1
+Summary: Modern reimplementation of MaSIF for protein surface fingerprints
+Requires-Python: >=3.12
+Requires-Dist: biopython==1.86
+Requires-Dist: ipython==9.8.0
+Requires-Dist: cctbx-base==2025.10
+Requires-Dist: scikit-learn==1.8.0
+Requires-Dist: networkx==3.6.1
+Requires-Dist: torch==2.9.1
+Requires-Dist: lightning==2.5.6
+Requires-Dist: torchmetrics==1.8.2
+Requires-Dist: rcsb-api==1.5.0
+Requires-Dist: rdkit==2025.9.3
+Requires-Dist: pyvista==0.46.4
+Requires-Dist: psutil==7.2.2
+Requires-Dist: tensorboard==2.20.0
+Requires-Dist: torch_geometric==2.7.0
+Requires-Dist: seaborn==0.13.2

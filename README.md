@@ -1,4 +1,4 @@
-# Modern MaSIF
+# SAFLZn-II
 
 **Aprendizaje geométrico sobre superficies de proteínas para estudiar sitios de unión a zinc.**
 
@@ -256,7 +256,7 @@ por ejemplo bajo `data/audit/<dataset>/audit_report.md`.
 
 ### Instalación
 
-Desde la raíz de `modern_masif`:
+Desde la raíz de `SAFLZn-II`:
 
 ```bash
 bash installation/install.sh

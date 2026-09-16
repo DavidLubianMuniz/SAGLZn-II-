@@ -1,118 +1,165 @@
-# SAFLZn-II
+# SAGLZn-II
 
-**Aprendizaje geométrico sobre superficies de proteínas para estudiar sitios de unión a zinc.**
+**Sistema de Aprendizaje Geométrico para la Localización de sitios Zn(II) en proteínas**
 
-Este repositorio contiene una versión modernizada de MaSIF orientada a un caso de
-estudio concreto: representar proteínas como superficies moleculares, calcular
-propiedades geométricas y químicas por vértice, entrenar modelos de aprendizaje
-profundo sobre parches locales y visualizar las predicciones sobre la propia
-superficie 3D.
+Trabajo de Fin de Grado centrado en el uso de **aprendizaje profundo geométrico sobre superficies proteicas** para estudiar, detectar y localizar regiones compatibles con sitios de unión a Zn(II).
+
+El proyecto parte del enfoque de **MaSIF (Molecular Surface Interaction Fingerprinting)** y lo adapta a un caso de estudio específico: representar proteínas como superficies moleculares, calcular descriptores geométricos y físico-químicos por vértice, construir parches locales, entrenar modelos sobre esas representaciones y proyectar las predicciones de nuevo sobre la superficie 3D.
+
+> **Repositorio complementario:** [ProteinViewer](https://github.com/DavidLubianMuniz/ProteinViewer), desarrollado para visualizar superficies, propiedades moleculares, ground truth, predicciones, errores y resultados experimentales generados por este proyecto.
+
+> **Criterio de esta revisión:** se conserva el contenido técnico y visual del README original; los cambios son correcciones de nomenclatura, aclaraciones sobre el TFG y ampliaciones de contexto.
 
 ![Predicción de sitio Zn sobre superficie 1HUH](docs/assets/readme/viewer_1huh_prediction_mean.png)
 
+## Resumen
+
 | Área | Implementado |
 |---|---|
-| Datos biológicos | Descarga PDB, extracción por cadena, superficie molecular, etiquetas Zn y particiones train/val/test |
-| Superficie | Mallas PLY generadas con MSMS, regularización PyMeshLab y propiedades físico-químicas por vértice |
-| Aprendizaje | MaSIF moderno con PyTorch, PyTorch Lightning, Multiple Instance Learning y experimentos reproducibles |
-| Química Zn | Canales CHED, densidades N/O/S, compactación local, especificidad y AAIndex opcional |
-| Evaluación | Métricas por proteína, por parche, por vértice, exportación PLY y auditoría de sesgos del dataset |
-| Visualización | [`ProteinViewer`](https://github.com/DavidLubianMuniz/ProteinViewer) para inspeccionar features, ground truth, predicciones y errores sobre la proteína |
+| Datos estructurales | Descarga de PDB, selección por cadena, preparación estructural y particiones train/validation/test |
+| Superficie molecular | Mallas PLY generadas con MSMS, regularización con PyMeshLab y propiedades por vértice |
+| Aprendizaje geométrico | Representación por parches de superficie, modelos tipo MaSIF, PyTorch y PyTorch Lightning |
+| Aprendizaje débil | Multiple Instance Learning (MIL) a nivel de proteína con señal interpretable por parche |
+| Química de Zn(II) | Etiquetado de sitios Zn y descriptores CHED, densidades N/O/S, compactación, especificidad y AAIndex opcional |
+| Experimentación | Suites reproducibles para comparar arquitecturas, features, poolers, pérdidas y configuraciones |
+| Evaluación | Métricas por proteína, parche y vértice, estudios de ablación y reproyección a superficie |
+| Auditoría | Análisis de tamaño, forma, concavidad y distribuciones físico-químicas para detectar sesgos del dataset |
+| Visualización | Exportación PLY e integración con ProteinViewer |
 
 ## Índice
 
-- [Qué problema resuelve](#qué-problema-resuelve)
-- [Cómo está organizado el repositorio](#cómo-está-organizado-el-repositorio)
+- [Objetivo del TFG](#objetivo-del-tfg)
+- [Relación con MaSIF, `modern_masif` y ProteinViewer](#relación-con-masif-modern_masif-y-proteinviewer)
 - [Pipeline completo](#pipeline-completo)
 - [Representación biológica y química](#representación-biológica-y-química)
-- [Modelos implementados](#modelos-implementados)
+- [Modelos y aprendizaje](#modelos-y-aprendizaje)
 - [Resultados y visualización](#resultados-y-visualización)
+- [Experimentación y evaluación](#experimentación-y-evaluación)
+- [Resultados representativos](#resultados-representativos)
 - [Auditoría del dataset](#auditoría-del-dataset)
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Instalación](#instalación)
 - [Uso rápido](#uso-rápido)
-- [Rutas útiles](#rutas-útiles)
+- [Visualización con ProteinViewer](#visualización-con-proteinviewer)
+- [Documentación adicional](#documentación-adicional)
+- [Alcance y limitaciones](#alcance-y-limitaciones)
 
-## Qué problema resuelve
+## Objetivo del TFG
 
-El objetivo es detectar y analizar regiones de superficie compatibles con unión
-a zinc. En lugar de trabajar solo con la secuencia, el repositorio convierte cada
-cadena proteica en una malla 3D y proyecta sobre ella información geométrica,
-físico-química y química específica de coordinación metálica.
+El problema se formula sobre la **superficie tridimensional de una proteína**, no únicamente sobre su secuencia.
+
+Cada cadena proteica se transforma en una malla triangular sobre la que se proyectan propiedades geométricas, físico-químicas y descriptores relacionados con la coordinación de Zn(II). A partir de esa superficie se construyen vecindarios locales o **parches**, que sirven como entrada a modelos de aprendizaje geométrico.
 
 En términos prácticos:
 
-| Concepto | En este repositorio |
+| Concepto | Representación utilizada |
 |---|---|
 | Proteína | Una cadena PDB, por ejemplo `1HUH_A` |
 | Superficie | Malla triangular con vértices, caras y propiedades escalares |
-| Parche | Vecindario local alrededor de un vértice de la superficie |
-| Etiqueta Zn | Vértices o parches cercanos a un sitio Zn válido |
-| Bag MIL | Conjunto de parches de una proteína completa |
-| Predicción | Probabilidad de proteína positiva y mapa por vértice/parche |
+| Vértice | Punto de la superficie con información geométrica y físico-química |
+| Parche | Vecindario local de superficie centrado en un vértice |
+| Etiqueta Zn | Señal asociada a regiones próximas a un sitio Zn estructuralmente válido |
+| Bag MIL | Conjunto de parches pertenecientes a una proteína |
+| Predicción global | Probabilidad asociada a la proteína |
+| Predicción local | Señal por parche y/o por vértice que puede reproyectarse sobre la superficie |
 
-La parte biológica es importante, pero el foco del proyecto es de ingeniería
-informática: preparar datos reproducibles, diseñar features interpretables,
-entrenar modelos comparables, auditar sesgos y construir herramientas de
-visualización que permitan entender qué está aprendiendo el sistema.
+Aunque el caso de estudio es biomolecular, el núcleo del trabajo es de **Ingeniería Informática**: procesamiento reproducible de datos, diseño de representaciones, aprendizaje profundo geométrico, experimentación, evaluación, análisis de sesgos e interpretabilidad visual.
 
-## Cómo está organizado el repositorio
+## Relación con MaSIF, `modern_masif` y ProteinViewer
 
-| Ruta | Contenido |
-|---|---|
-| [`src/core`](src/core) | Código principal de modelos, datasets, entrenamiento, evaluación y experimentos |
-| [`src/masif`](src/masif) | Pipeline MaSIF adaptado: PDB, triangulación, features de superficie y precompute |
-| [`scripts/Precompute`](scripts/Precompute) | Entrada unificada para generar superficies, features, etiquetas Zn y parches |
-| [`scripts/Train`](scripts/Train) | Entrenamiento directo y suites experimentales reproducibles |
-| [`scripts/Analysis`](scripts/Analysis) | Auditoría de datasets preprocesados, métricas de tamaño/forma y sesgos |
-| [`scripts/generate_plys.py`](scripts/generate_plys.py) | Exportación de PLYs con predicciones por vértice desde checkpoints existentes |
-| [`data/datasets`](data/datasets) | Listas `train`, `val`, `test`, positivas y negativas |
-| [`docs`](docs) | Documentación técnica y figuras auxiliares |
-| [`installation`](installation) | Instalación local o en cluster |
+### MaSIF
+
+El proyecto toma como referencia **MaSIF**, un enfoque de aprendizaje geométrico diseñado para trabajar sobre superficies moleculares mediante parches locales.
+
+Este repositorio no pretende presentar MaSIF como trabajo original propio. Utiliza y adapta ideas y componentes del pipeline de MaSIF para el problema concreto estudiado en el TFG.
+
+### Nombre histórico `modern_masif`
+
+Durante el desarrollo aparecen todavía identificadores internos como:
+
+- el nombre de paquete `modern-masif`;
+- el entorno Conda `modern_masif`;
+- rutas o comentarios históricos que contienen `modern_masif`.
+
+Esos nombres se conservan en partes del código por compatibilidad e historia del desarrollo, pero **el proyecto consolidado del TFG es SAGLZn-II**.
+
+Cuando la documentación hable del repositorio del TFG debe enlazar a:
+
+```text
+https://github.com/DavidLubianMuniz/SAGLZn-II-
+```
+
+y no al antiguo repositorio `modern_masif`.
+
+### ProteinViewer
+
+[ProteinViewer](https://github.com/DavidLubianMuniz/ProteinViewer) es una aplicación independiente desarrollada como herramienta complementaria del TFG.
+
+Permite inspeccionar:
+
+- mallas PLY;
+- propiedades geométricas y físico-químicas;
+- features específicas de Zn;
+- ground truth;
+- predicciones y errores;
+- resultados de experimentos;
+- parches y embeddings;
+- estructura molecular 3D.
+
+La separación en dos repositorios mantiene desacoplados el pipeline de aprendizaje y la herramienta de visualización.
 
 ## Pipeline completo
 
 ![Resumen del método MaSIF](docs/assets/readme/masif_method.png)
 
-El flujo de trabajo separa claramente preparación de datos, entrenamiento,
-evaluación y visualización.
+El flujo de trabajo separa preparación de datos, representación geométrica, entrenamiento, evaluación y visualización.
 
-1. **Selección de proteínas.** Se parte de listas de cadenas PDB positivas y
-   negativas, por ejemplo en [`data/datasets/Zn`](data/datasets/Zn).
-2. **Descarga y preparación estructural.** Se descarga la estructura, se extrae
-   la cadena objetivo y se prepara una versión compatible con el pipeline.
-3. **Superficie molecular.** MSMS genera una malla triangular de la superficie
-   accesible al solvente; PyMeshLab ayuda a regularizar la malla.
-4. **Features por vértice.** Se calculan propiedades geométricas y
-   físico-químicas como curvatura, carga, hidrofobicidad y potencial de puente
-   de hidrógeno.
-5. **Etiquetado Zn.** Los sitios Zn válidos se identifican a partir de átomos
-   `ZN` y residuos coordinantes; después se proyectan etiquetas sobre la
-   superficie.
-6. **Precompute de parches.** Cada vértice puede actuar como centro de parche;
-   se guardan vecinos ordenados, coordenadas polares locales y tensores `.npy`.
-7. **Entrenamiento MIL.** La proteína se trata como un conjunto de parches. El
-   modelo aprende una predicción global y, según la arquitectura, una señal
-   interpretable a nivel local.
-8. **Exportación PLY.** Las predicciones se vuelven a proyectar sobre la malla
-   para inspeccionarlas en el visor.
+1. **Selección de proteínas.**  
+   Se parte de listas de cadenas PDB positivas y negativas, por ejemplo en `data/datasets/Zn`.
+
+2. **Descarga y preparación estructural.**  
+   Se descarga la estructura, se extrae la cadena objetivo y se prepara una versión compatible con el pipeline.
+
+3. **Generación de superficie molecular.**  
+   MSMS genera una malla triangular de la superficie accesible al solvente; PyMeshLab ayuda a regularizar la malla.
+
+4. **Cálculo de propiedades por vértice.**  
+   Sobre la superficie se proyectan descriptores geométricos y físico-químicos como curvatura, carga, hidrofobicidad y potencial de puente de hidrógeno.
+
+5. **Identificación y etiquetado de sitios Zn.**  
+   Se analizan átomos `ZN`, residuos coordinantes y criterios geométricos para construir el ground truth.
+
+6. **Cálculo de features específicas de Zn.**  
+   Se incorporan señales relacionadas con donadores, composición CHED, densidades de N/O/S, compactación local, especificidad y, opcionalmente, propiedades AAIndex.
+
+7. **Precompute de parches.**  
+   Cada vértice puede actuar como centro de un parche. Se almacenan vecinos ordenados, coordenadas polares locales y tensores de entrada.
+
+8. **Entrenamiento.**  
+   Los parches se procesan con modelos geométricos y se integran mediante Multiple Instance Learning para obtener predicciones globales y señales locales.
+
+9. **Evaluación.**  
+   Se calculan métricas a nivel de proteína, parche y vértice, además de estudios de ablación y comparaciones entre configuraciones.
+
+10. **Reproyección y visualización.**  
+    Las predicciones se proyectan de nuevo sobre la superficie y se exportan a PLY para analizarlas en ProteinViewer.
 
 ![Proteína a parches](docs/assets/readme/protein_to_patch.png)
 
 ## Representación biológica y química
 
-### Etiquetas de zinc
+### Etiquetas de Zn(II)
 
 ![Creación de ground truth Zn](docs/assets/readme/ground_truth_creation.png)
 
-Una proteína se considera positiva si contiene un sitio Zn estructuralmente
-válido. El pipeline no etiqueta cualquier átomo Zn aislado: exige criterios de
-coordinación con residuos de la proteína.
+El pipeline no considera automáticamente válido cualquier átomo de Zn aislado. El etiquetado utiliza información estructural y de coordinación.
 
 | Paso | Criterio |
 |---|---|
 | Zn candidato | Átomo `ZN` con ocupancia suficiente |
 | Coordinación | Residuos de la proteína a distancia compatible con coordinación metálica |
-| Sitio válido | Mínimo de residuos coordinantes distintos |
-| Proyección | Vértices cercanos al Zn y a los átomos coordinantes se marcan como positivos |
+| Sitio válido | Número mínimo de residuos coordinantes distintos |
+| Proyección | Vértices próximos al Zn y/o a los átomos coordinantes se marcan como positivos |
 | Agregación a parche | Un parche es positivo si contiene al menos un vértice positivo |
 
 ### Features de superficie
@@ -125,67 +172,61 @@ coordinación con residuos de la proteína.
 | `charge` | Carga electrostática proyectada | Los metales y ligandos son sensibles al entorno electrostático |
 | `hphob` | Hidrofobicidad | Ayuda a diferenciar cavidades expuestas o apolares |
 
-### Features específicas Zn v2
+### Features específicas de Zn v2
 
 | Grupo | Campos habituales | Interpretación |
 |---|---|---|
-| Lewis/CHED | `zn_lewis_strict` | Señal estricta de donadores compatibles con coordinación Zn |
-| Densidades atómicas | `zn_N_density`, `zn_O_density`, `zn_S_density` | Densidad local de donadores N, O y S |
-| CHED agregado | `zn_ched_density`, `zn_specificity_ratio` | Enriquecimiento de residuos Cys, His, Glu y Asp frente al entorno |
-| Compactación | `ca_local_compactness`, `ched_ca_compactness` | Si los residuos cercanos forman un entorno espacialmente compacto |
+| Lewis / CHED | `zn_lewis_strict` | Señal de donadores compatibles con coordinación de Zn |
+| Densidades atómicas | `zn_N_density`, `zn_O_density`, `zn_S_density` | Densidad local de posibles átomos donadores |
+| CHED agregado | `zn_ched_density`, `zn_specificity_ratio` | Enriquecimiento de Cys, His, Glu y Asp respecto al entorno |
+| Compactación | `ca_local_compactness`, `ched_ca_compactness` | Organización espacial local |
 | Constelación CHED | `ched_constellation_score` | Coherencia geométrica de posibles residuos coordinantes |
-| AAIndex | `feat_aaidx_*` | Propiedades de aminoácidos proyectadas sobre superficie, cuando se proporciona fuente AAIndex |
+| AAIndex | `feat_aaidx_*` | Propiedades de aminoácidos proyectadas sobre la superficie |
 
-Estas features se guardan en `precompute/_input_feat.npy` junto con sus nombres
-en `precompute/_input_feat_names.npy`. Las etiquetas (`zn_label`, `zn_labels`,
-`gt`) se usan para entrenamiento/evaluación, no como entrada del modelo.
+Las features se guardan en los precomputes junto con sus nombres. Las etiquetas (`zn_label`, `zn_labels`, `gt`) se utilizan como referencia para entrenamiento y evaluación y no deben confundirse con features de entrada.
 
-## Modelos implementados
+## Modelos y aprendizaje
 
-El repositorio implementa modelos tipo MaSIF sobre parches de superficie y los
-integra en un marco de Multiple Instance Learning.
+El repositorio integra modelos tipo MaSIF sobre parches con un marco de **Multiple Instance Learning**.
 
-| Componente | Papel |
+| Componente | Función |
 |---|---|
-| Patch encoder | Convierte cada parche geométrico en un embedding |
-| Coordenadas locales | Usa vecinos ordenados, radios `rho` y ángulos `theta` |
+| Patch encoder | Convierte un parche geométrico en una representación latente |
+| Coordenadas locales | Describe vecinos mediante radios `rho` y ángulos `theta` |
 | Kernels gaussianos | Agregan información local de forma robusta a rotaciones discretas |
-| Pooling MIL | Combina parches para predecir la proteína completa |
-| Salida por instancia | Permite inspeccionar qué parches sostienen la decisión |
+| Clasificación por instancia | Produce evidencia a nivel de parche |
+| Pooling MIL | Agrega múltiples parches para predecir la proteína |
 | Vertex pooling | Reproyecta predicciones de parches a vértices de la malla |
 
-### Familias de modelos
+### Familias de modelos incluidas
 
-| Modelo | Idea |
+| Modelo | Idea principal |
 |---|---|
 | `mil_instance` | Baseline MIL con predicción por instancia y agregación global |
-| `mils_instance_mlp` | Variante con MLP para enriquecer embeddings antes de clasificar |
-| `mils_hybrid_mlp` | Combina señales de instancia y bag |
-| `feature_expert` | Arquitectura modular para mezclar features explícitas e interacciones |
+| `mils_instance_mlp` | Enriquece embeddings mediante MLP antes de clasificar |
+| `mils_hybrid_mlp` | Combina señales de instancia y de bag |
+| `feature_expert` | Arquitectura modular para mezclar grupos de features e interacciones |
 
 ![Diagrama Feature Experts](docs/assets/readme/feature_experts_diagram.svg)
 
-### Poolers disponibles
+### Poolers
 
-| Pooler | Cuándo es útil |
+| Pooler | Uso |
 |---|---|
-| `max` | Cuando basta una región muy discriminativa |
-| `topk` | Cuando se espera que varias zonas locales apoyen la decisión |
+| `max` | Conserva la región con mayor evidencia |
+| `topk` | Agrega varias regiones locales relevantes |
 | `lse` | Aproximación suave entre media y máximo |
 | `gmean` | Agregación conservadora de evidencias |
-| `attention` | Peso aprendido por parche |
-| `graph_attention` | Atención con vecindad/relaciones entre parches |
-
-Las suites de experimentos permiten comparar arquitecturas, poolers, features,
-normalización, dropout, pérdidas y estrategias de evaluación sin reescribir el
-código de entrenamiento.
+| `attention` | Aprende un peso por parche |
+| `graph_attention` | Utiliza relaciones o vecindad entre parches |
 
 ## Resultados y visualización
 
 Los modelos pueden exportar PLYs con campos escalares por vértice. Esos PLYs se
-abren en [`ProteinViewer`](https://github.com/DavidLubianMuniz/ProteinViewer),
-un repositorio independiente, para ver la proteína real y cambiar entre ground
-truth, features, predicciones y errores.
+abren en [ProteinViewer](https://github.com/DavidLubianMuniz/ProteinViewer), un
+repositorio independiente desarrollado como herramienta complementaria del TFG,
+para ver la proteína real y cambiar entre ground truth, features, predicciones
+y errores.
 
 <p align="center">
   <img src="docs/assets/readme/viewer_1huh_ground_truth.png" width="48%" alt="Ground truth Zn 1HUH">
@@ -208,11 +249,39 @@ En los PLYs exportados aparecen campos como:
 | `error_*` | Error por vértice frente a `gt` |
 | `feat_*` | Feature de entrada exportada para inspección visual |
 
-### Resultados representativos del workspace
+## Experimentación y evaluación
 
-Los siguientes valores proceden de CSVs de resultados ya generados en
-`TFG/Resultados`. Sirven como referencia rápida de qué se está comparando y del
-orden de magnitud observado en validación.
+Las suites experimentales permiten comparar configuraciones sin reescribir el código de entrenamiento.
+
+Se pueden estudiar, entre otros:
+
+- familias de modelos;
+- grupos de features;
+- poolers MIL;
+- vertex pooling;
+- normalización;
+- dropout;
+- pérdidas;
+- hiperparámetros;
+- semillas;
+- estrategias de evaluación.
+
+Las salidas permiten analizar resultados a distintos niveles:
+
+- **proteína / bag**;
+- **parche**;
+- **vértice**;
+- **por proteína individual**;
+- **por configuración o suite**.
+
+## Resultados representativos
+
+Los siguientes valores proceden de CSVs de resultados ya generados durante el TFG
+(originalmente almacenados en `TFG/Resultados`). Sirven como referencia rápida de
+qué se está comparando y del orden de magnitud observado en validación.
+
+Deben interpretarse como resultados de las particiones y configuraciones concretas
+utilizadas, no como una afirmación general sobre capacidad de generalización.
 
 | Suite | Configuración | Bag AUROC | Bag AUPRC | Patch AUROC | Patch AUPRC |
 |---|---:|---:|---:|---:|---:|
@@ -227,17 +296,17 @@ orden de magnitud observado en validación.
 
 ![Comparación de poolers](docs/assets/readme/pooler_comparison.png)
 
+Las figuras incluidas en el repositorio permiten conservar una evidencia visual de los experimentos. Si se desea publicar también los CSV completos de los resultados, es preferible incorporarlos a una ruta estable del propio repositorio, por ejemplo `docs/results/`, en lugar de referenciar una ruta local del workspace como `TFG/Resultados`.
+
 ## Auditoría del dataset
 
-El repositorio incluye auditoría específica para revisar si las clases positiva
-y negativa difieren en tamaño, forma, concavidad u otras propiedades intrínsecas
-que podrían introducir sesgo.
+El repositorio incluye herramientas para comprobar si las clases positiva y negativa presentan diferencias sistemáticas que puedan convertirse en atajos espurios para el modelo.
 
 ![Auditoría estructural](docs/assets/readme/dataset_structural_audit.png)
 
 ![SMD de features](docs/assets/readme/dataset_feature_smd.png)
 
-La auditoría calcula y compara, entre otras:
+Entre las magnitudes analizadas se incluyen:
 
 | Métrica | Qué ayuda a detectar |
 |---|---|
@@ -249,75 +318,142 @@ La auditoría calcula y compara, entre otras:
 | Distribución de `charge`, `hbond`, `hphob` | Sesgos físico-químicos generales |
 | SMD | Tamaño de efecto normalizado entre positivos y negativos |
 
-El informe de auditoría se genera en Markdown con tablas y figuras compactas,
-por ejemplo bajo `data/audit/<dataset>/audit_report.md`.
+El informe de auditoría puede generarse en Markdown, por ejemplo bajo:
 
-## Uso rápido
+```text
+data/audit/<dataset>/audit_report.md
+```
 
-### Instalación
+## Estructura del repositorio
 
-Desde la raíz de `SAFLZn-II`:
+| Ruta | Contenido |
+|---|---|
+| [`src/core`](src/core) | Código principal de modelos, datasets, entrenamiento, evaluación, poolers y experimentación |
+| [`src/masif`](src/masif) | Pipeline MaSIF adaptado: PDB, triangulación, features de superficie y precompute |
+| [`src/masif_site`](src/masif_site) | Componentes relacionados con la formulación MaSIF-site |
+| [`scripts/Precompute`](scripts/Precompute) | Entrada unificada para generar superficies, features, etiquetas Zn y parches |
+| [`scripts/Train`](scripts/Train) | Entrenamiento directo y suites experimentales reproducibles |
+| [`scripts/Analysis`](scripts/Analysis) | Auditoría de datasets preprocesados, métricas de tamaño/forma y sesgos |
+| [`scripts/generate_plys.py`](scripts/generate_plys.py) | Exportación de PLYs con predicciones por vértice desde checkpoints existentes |
+| [`scripts/evaluate_checkpoint.py`](scripts/evaluate_checkpoint.py) | Evaluación de checkpoints y exportación de resultados |
+| [`scripts/visualize_protein.py`](scripts/visualize_protein.py) | Preparación de proteínas para visualización |
+| [`data/datasets`](data/datasets) | Listas `train`, `val`, `test`, positivas y negativas |
+| [`docs`](docs) | Documentación técnica, figuras y análisis |
+| [`installation`](installation) | Instalación local o en cluster |
+| [`external_software`](external_software) | Software externo utilizado por el pipeline |
+
+## Instalación
+
+### Clonar el repositorio
+
+```bash
+git clone https://github.com/DavidLubianMuniz/SAGLZn-II-.git
+cd SAGLZn-II-
+```
+
+### Instalación automatizada
 
 ```bash
 bash installation/install.sh
 ```
 
-En cluster, revisa primero los recursos del SLURM correspondiente:
+En entornos gestionados mediante SLURM:
 
 ```bash
 sbatch installation/install.slurm
 ```
 
+> **Nota sobre nombres históricos:** algunos scripts de instalación todavía utilizan `modern_masif` como nombre de entorno o ruta histórica. Si se cambia el nombre físico del checkout, deben revisarse esas rutas o conservarse mediante configuración explícita.
+
+## Uso rápido
+
 ### Preprocesar una proteína
 
 ```bash
-python scripts/Precompute/precomputeProtein.py -p 1HUH_A --output-root out/zinc_demo --zn --zn-surface-features-v2
+python scripts/Precompute/precomputeProtein.py \
+  -p 1HUH_A \
+  --output-root out/zinc_demo \
+  --zn \
+  --zn-surface-features-v2
 ```
 
 ### Preprocesar una lista
 
 ```bash
-python scripts/Precompute/precomputeProtein.py -f data/datasets/Zn/all.txt --output-root out/zinc_mr1p7 --zn --zn-surface-features-v2 --num-workers 8
+python scripts/Precompute/precomputeProtein.py \
+  -f data/datasets/Zn/all.txt \
+  --output-root out/zinc_mr1p7 \
+  --zn \
+  --zn-surface-features-v2 \
+  --num-workers 8
 ```
 
 ### Ejecutar una suite experimental
 
 ```bash
-python scripts/Train/experiment.py --config scripts/Train/experiments/ablations/zn_v2_feature_sets.yaml --gpus 0 --dry-run
-python scripts/Train/experiment.py --config scripts/Train/experiments/ablations/zn_v2_feature_sets.yaml --gpus 0 --resume
+python scripts/Train/experiment.py \
+  --config scripts/Train/experiments/ablations/zn_v2_feature_sets.yaml \
+  --gpus 0 \
+  --dry-run
+
+python scripts/Train/experiment.py \
+  --config scripts/Train/experiments/ablations/zn_v2_feature_sets.yaml \
+  --gpus 0 \
+  --resume
 ```
 
-`--dry-run` muestra qué se lanzaría sin entrenar. `--resume` continúa una suite
-reparando ejecuciones incompletas sin repetir lo que ya está terminado.
+`--dry-run` permite comprobar qué ejecuciones se lanzarían sin iniciar el entrenamiento. `--resume` continúa una suite y evita repetir ejecuciones que ya estén completas.
 
-### Evaluar y exportar PLYs
+### Evaluar un checkpoint y exportar PLYs
 
 ```bash
-python scripts/evaluate_checkpoint.py --process-suite trained_models/experiment_suites/zn_v2_feature_sets --data_root out/zinc_mr1p7 --dataset val --vertex_pooling --export_plys --gpu 0
+python scripts/evaluate_checkpoint.py \
+  --process-suite trained_models/experiment_suites/zn_v2_feature_sets \
+  --data_root out/zinc_mr1p7 \
+  --dataset val \
+  --vertex_pooling \
+  --export_plys \
+  --gpu 0
 ```
 
-Si la suite ya fue entrenada y solo faltan los PLYs:
+Si los modelos ya están entrenados y solo faltan las superficies de salida:
 
 ```bash
-python scripts/generate_plys.py --suite-dir trained_models/experiment_suites/zn_v2_feature_sets --dataset val --gpu 0
+python scripts/generate_plys.py \
+  --suite-dir trained_models/experiment_suites/zn_v2_feature_sets \
+  --dataset val \
+  --gpu 0
 ```
 
-### Abrir los resultados en ProteinViewer
+## Visualización con ProteinViewer
 
-El visor vive en un repositorio aparte:
+Clona [ProteinViewer](https://github.com/DavidLubianMuniz/ProteinViewer):
 
 ```bash
 git clone https://github.com/DavidLubianMuniz/ProteinViewer.git
 cd ProteinViewer
-python app.py --root /ruta/a/TFG --host 127.0.0.1 --port 8000 --no-build
 ```
 
-Después abre `http://localhost:8000` y carga PLYs como
-`Resultados/ply_exports_best_Try_val/vertex_pooling/per_protein_vertex_ply/1HUH_A_pred_multi_pooling.ply`.
+Instala sus dependencias y arráncalo indicando como `--root` una carpeta que contenga los resultados del TFG:
 
-## Rutas útiles
+```bash
+python app.py --root /ruta/a/resultados --host 127.0.0.1 --port 8000 --no-build
+```
 
-| Necesidad | Dónde mirar |
+ProteinViewer permite cambiar entre ground truth, predicciones, errores y features,
+comparar campos con cámara sincronizada y explorar la estructura molecular asociada.
+
+Por ejemplo, una exportación del workspace original podía encontrarse en una ruta como:
+
+```text
+Resultados/ply_exports_best_Try_val/vertex_pooling/per_protein_vertex_ply/1HUH_A_pred_multi_pooling.ply
+```
+
+La ruta concreta depende de dónde se hayan guardado los resultados del experimento.
+
+## Documentación adicional
+
+| Necesidad | Documento |
 |---|---|
 | Preprocesado completo | [`scripts/Precompute/README.md`](scripts/Precompute/README.md) |
 | Sistema de experimentos | [`scripts/Train/experiments/README.md`](scripts/Train/experiments/README.md) |
@@ -325,12 +461,16 @@ Después abre `http://localhost:8000` y carga PLYs como
 | Poolers MIL | [`src/core/poolers/README.md`](src/core/poolers/README.md) |
 | Dataset y dataloaders | [`src/core/data/README.md`](src/core/data/README.md) |
 | Auditoría de sesgos | [`docs/dataset_audit.es.md`](docs/dataset_audit.es.md) |
-| Visualización de resultados | [`scripts/generate_plys.py`](scripts/generate_plys.py) y [`ProteinViewer`](https://github.com/DavidLubianMuniz/ProteinViewer) |
+| Modelos y arquitectura | [`docs/models.es.md`](docs/models.es.md) |
+| Entrenamiento | [`docs/training.es.md`](docs/training.es.md) |
+| Exportación PLY | [`scripts/generate_plys.py`](scripts/generate_plys.py) |
+| Visualización | [ProteinViewer](https://github.com/DavidLubianMuniz/ProteinViewer) |
 
-## Nota de alcance
+## Alcance y limitaciones
 
-Este proyecto es una herramienta de investigación y análisis computacional. Sus
-salidas no deben interpretarse como predicciones clínicas ni como sustituto de
-validación experimental. La reproducibilidad depende de las versiones de PDB,
-MSMS, APBS, PyMeshLab, CUDA/PyTorch y de las rutas de datos usadas en cada
-entorno.
+- Es un proyecto de investigación y un Trabajo de Fin de Grado.
+- Los resultados dependen de los datasets, particiones, criterios de etiquetado y configuraciones experimentales utilizados.
+- El procesamiento completo depende de herramientas externas como MSMS, APBS, PyMeshLab y del entorno de PyTorch/CUDA.
+- Las predicciones son resultados de análisis computacional y no deben interpretarse como conclusiones clínicas ni como sustituto de validación experimental.
+- Parte del código conserva nombres históricos asociados a `modern_masif`; esos nombres no implican que exista otro repositorio principal del TFG.
+- Si el proyecto se distribuye públicamente como software reutilizable, conviene documentar explícitamente las licencias y atribuciones de MaSIF y de las dependencias redistribuidas.
